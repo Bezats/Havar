@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HAVAR Admin</title><script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Arial,sans-serif;color:#211f19;background:#fffaf0}*{box-sizing:border-box}body{margin:0}header{background:#f4cf32;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}header b{font-size:24px;letter-spacing:-1px}.wrap{max-width:1000px;margin:32px auto;padding:0 18px}.panel{background:white;border:1px solid #e9e2d6;border-radius:14px;padding:22px;margin:18px 0;box-shadow:0 4px 20px #00000008}input,textarea,select{width:100%;padding:12px;border:1px solid #d8d1c5;border-radius:8px;margin:6px 0 14px;font:inherit}textarea{min-height:80px}button,.btn{background:#171713;color:white;border:0;padding:12px 18px;border-radius:8px;cursor:pointer;font-weight:bold}button.secondary{background:#eee8dc;color:#222}button.danger{background:#9b2727}.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}.product{display:grid;grid-template-columns:100px 1fr auto;gap:14px;align-items:center;border-top:1px solid #eee;padding:12px 0}.product img{width:100px;height:90px;object-fit:cover;border-radius:8px}.muted{color:#777;font-size:13px}.hidden{display:none}.status{padding:12px;background:#f5efdf;border-radius:8px;margin:10px 0}.top-actions{display:flex;gap:8px}@media(max-width:650px){.row{grid-template-columns:1fr}.product{grid-template-columns:72px 1fr}.product img{width:72px;height:72px}.product button{grid-column:2}}
+</style></head><body>
+<header><b>HAVAR. <small style="font-size:12px">ADMIN</small></b><div class="top-actions"><a href="index.html" style="color:#171713">View website</a><button id="logout" class="secondary hidden">Sign out</button></div></header>
+<div class="wrap">
+<section id="login" class="panel"><h1>Admin sign in</h1><p>Enter the authorized admin email. We will send a secure sign-in link to your inbox.</p>
+<label>Email address</label><input id="email" type="email" value="bezatsehaye090@gmail.com" autocomplete="email">
+<button id="send">Send secure login link</button><p id="loginmsg" class="muted">Only the authorized HAVAR admin email can sign in.</p></section>
+<div id="dashboard" class="hidden">
+<div class="status" id="welcome"></div>
+<section class="panel"><h2>Website appearance & contact</h2><div class="row">
+<div><label>Hero title (English)</label><input id="hero_title_en"></div><div><label>Hero title (Amharic)</label><input id="hero_title_am"></div>
+<div><label>Hero subtitle (English)</label><input id="hero_tag_en"></div><div><label>Hero subtitle (Amharic)</label><input id="hero_tag_am"></div>
+<div><label>Natural flowers Telegram URL</label><input id="telegram_natural"></div><div><label>Other Havar Telegram URL</label><input id="telegram_general"></div>
+<div><label>Phone (optional)</label><input id="phone"></div><div><label>Primary brand color</label><input id="primary_color" type="color"></div><div><label>Product image display height (px)</label><input id="product_image_height" type="number" min="140" max="700" value="330"></div>
+</div><button id="savecontent">Save website details</button></section>
+<section class="panel"><h2>Add or edit a product</h2><input id="pid" type="hidden">
+<div class="row"><div><label>Product name (English)</label><input id="name_en"></div><div><label>Product name (Amharic)</label><input id="name_am"></div>
+<div><label>Category (English)</label><input id="category_en" placeholder="Fresh flowers / Artificial / Money bouquet"></div><div><label>Category (Amharic)</label><input id="category_am"></div>
+<div><label>Description (English)</label><textarea id="description_en"></textarea></div><div><label>Description (Amharic)</label><textarea id="description_am"></textarea></div>
+<div><label>Price (leave blank if quote required)</label><input id="price" placeholder="e.g. From 1,500 ETB"></div><div><label>Display order</label><input id="sort_order" type="number" value="0"></div></div>
+<label>High-quality product image</label><input id="photo" type="file" accept="image/*"><p class="muted">Use original JPG, PNG or WebP photos. The website will use the uploaded image URL.</p>
+<div class="top-actions"><button id="saveproduct">Save product</button><button id="clearform" class="secondary">Clear form</button></div></section>
+<section class="panel"><h2>Products on website</h2><div id="products">Loading…</div></section>
+</div></div>
+<script>
+const cfgOK=window.HAVAR_SUPABASE_URL && !window.HAVAR_SUPABASE_URL.includes("PASTE_") && window.HAVAR_SUPABASE_ANON_KEY && !window.HAVAR_SUPABASE_ANON_KEY.includes("PASTE_");
+const client=cfgOK?supabase.createClient(window.HAVAR_SUPABASE_URL,window.HAVAR_SUPABASE_ANON_KEY):null;
+const $=id=>document.getElementById(id);
+function msg(t){$("loginmsg").textContent=t}
+function isAdmin(user){return user && (user.email||"").toLowerCase()===window.HAVAR_ADMIN_EMAIL.toLowerCase()}
+async function sessionCheck(){if(!client){msg("Setup needed: add your Supabase project URL and anon key in supabase-config.js, then deploy.");return}
+ const {data:{session}}=await client.auth.getSession(); if(session && isAdmin(session.user)) showDashboard(session.user); else if(session){await client.auth.signOut();msg("This email is not authorized for HAVAR administration.")}}
+async function showDashboard(user){$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logout").classList.remove("hidden");$("welcome").textContent="Signed in as "+user.email;
+ await loadContent(); await loadProducts();}
+$("send").onclick=async()=>{if(!client){msg("Setup needed: first connect Supabase using the setup guide.");return}
+ const email=$("email").value.trim().toLowerCase();if(email!==window.HAVAR_ADMIN_EMAIL.toLowerCase()){msg("This email is not the authorized admin email.");return}
+ const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});msg(error?error.message:"Secure sign-in link sent. Check your email inbox and spam folder.");};
+$("logout").onclick=async()=>{await client.auth.signOut();location.reload()};
+async function loadContent(){const {data,error}=await client.from("havar_site_content").select("content").eq("id",1).single();if(error){msg(error.message);return}
+ const c=data.content||{};["hero_title_en","hero_title_am","hero_tag_en","hero_tag_am","telegram_natural","telegram_general","phone","primary_color","product_image_height"].forEach(k=>$(k).value=c[k]||"");}
+$("savecontent").onclick=async()=>{const content={};["hero_title_en","hero_title_am","hero_tag_en","hero_tag_am","telegram_natural","telegram_general","phone","primary_color","product_image_height"].forEach(k=>content[k]=$(k).value.trim());const {error}=await client.from("havar_site_content").upsert({id:1,content,updated_at:new Date().toISOString()});alert(error?error.message:"Website details saved.");};
+function clearForm(){["pid","name_en","name_am","category_en","category_am","description_en","description_am","price","photo"].forEach(k=>$(k).value="");$("sort_order").value="0"}
+$("clearform").onclick=clearForm;
+$("saveproduct").onclick=async()=>{const btn=$("saveproduct");btn.disabled=true;try{let image_url=null;const file=$("photo").files[0];if(file){const ext=(file.name.split(".").pop()||"jpg").toLowerCase();const path=Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;const {error:upErr}=await client.storage.from("havar-images").upload(path,file,{upsert:false,contentType:file.type});if(upErr)throw upErr;image_url=client.storage.from("havar-images").getPublicUrl(path).data.publicUrl;}
+ const row={name_en:$("name_en").value.trim(),name_am:$("name_am").value.trim(),category_en:$("category_en").value.trim(),category_am:$("category_am").value.trim(),description_en:$("description_en").value.trim(),description_am:$("description_am").value.trim(),price:$("price").value.trim(),sort_order:Number($("sort_order").value||0),active:true,updated_at:new Date().toISOString()};if(image_url)row.image_url=image_url;
+ if($("pid").value){const {error}=await client.from("havar_products").update(row).eq("id",$("pid").value);if(error)throw error;}else{if(!image_url)row.image_url="";const {error}=await client.from("havar_products").insert(row);if(error)throw error;}
+ alert("Product saved.");clearForm();await loadProducts();
+ }catch(e){alert(e.message||String(e))}finally{btn.disabled=false}};
+async function loadProducts(){const {data,error}=await client.from("havar_products").select("*").order("sort_order");if(error){$("products").textContent=error.message;return}
+ $("products").innerHTML="";(data||[]).forEach(p=>{const div=document.createElement("div");div.className="product";const img=document.createElement("img");img.src=p.image_url||"assets/logo.jpg";const details=document.createElement("div");const title=document.createElement("b");title.textContent=p.name_en;const sub=document.createElement("div");sub.className="muted";sub.textContent=(p.category_en||"")+" · "+(p.price||"Price on request");details.append(title,sub);const actions=document.createElement("div");const edit=document.createElement("button");edit.textContent="Edit";edit.className="secondary";edit.onclick=()=>{["pid","name_en","name_am","category_en","category_am","description_en","description_am","price","sort_order"].forEach(k=>$(k).value=p[k]??"");window.scrollTo({top:0,behavior:"smooth"})};const del=document.createElement("button");del.textContent="Delete";del.className="danger";del.onclick=async()=>{if(confirm("Delete "+p.name_en+"?")){const {error}=await client.from("havar_products").delete().eq("id",p.id);if(error)alert(error.message);else loadProducts()}};actions.append(edit,del);div.append(img,details,actions);$("products").append(div);});if(!data.length)$("products").textContent="No products yet. Add the first product above.";}
+client?.auth.onAuthStateChange((_event,session)=>{if(session&&isAdmin(session.user))showDashboard(session.user)});
+sessionCheck();
+</script></body></html>
